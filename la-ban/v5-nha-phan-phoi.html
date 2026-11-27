@@ -1738,7 +1738,7 @@ function tEbitda(){
   } else document.getElementById('ebBrCard').hidden = true;
   // bảng
   const yr = PP.year(M, per.yr), yv = (r, src) => plVal(r.id, r.lv, cs, src === 'plan' ? PL(yr) : A(yr), all);
-  if (!PLK || !R[PLK]) PLK = rows.filter(r => !r.tot && ok(r.cmp)).sort((a,b) => ((a.cur - a.cmp)*a.s) - ((b.cur - b.cmp)*b.s))[0].id;
+  if (!PLK || !R[PLK]) { const cand = rows.filter(r => !r.tot && ok(r.cmp)).sort((a,b) => ((a.cur - a.cmp)*a.s) - ((b.cur - b.cmp)*b.s)); PLK = cand.length ? cand[0].id : lvl; }
   V.tbl('plTb', ['Khoản mục', per.lbl, per.cmp ? (per.cmp.src === 'plan' ? 'Kế hoạch' : esc(per.cmp.lbl.replace('cùng kỳ','Cùng kỳ'))) : '', 'Chênh lệch', '% NSR', 'Cả năm ' + per.yr + ' (DB)', 'KH năm', 'Chênh năm'],
     rows.map(r => { const dv = ok(r.cmp) ? r.cur - r.cmp : null, im = dv == null ? null : dv * r.s, fy = yv(r,'act'), py = yv(r,'plan'), dy = ok(fy) && ok(py) ? fy - py : null;
       return '<tr data-k="' + r.id + '" class="' + (r.tot ? 'tot' : '') + (r.id === lvl ? ' hotr' : '') + (PLK === r.id ? ' on' : '') + '"><td>' + esc(r.l) + '</td><td>' + money(r.cur) + '</td><td>' + money(r.cmp) + '</td><td><span class="' + cls(im) + '">' + (ok(dv) ? money(dv, true) : '–') + '</span></td><td>' + pct(div(r.cur, R.nsr.cur)) + '</td><td>' + money(fy) + '</td><td>' + money(py) + '</td><td><span class="' + cls(dy == null ? null : dy * r.s) + '">' + (ok(dy) ? money(dy, true) : '–') + '</span></td></tr>'; }));
