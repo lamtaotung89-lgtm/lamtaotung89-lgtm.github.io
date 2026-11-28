@@ -1823,7 +1823,7 @@ function tEbitda(){
     V.waterfall('cEbBridge', [{ n: per.cmp.src === 'plan' ? 'Kế hoạch' : 'Cùng kỳ', v:R[main].cmp, total:1 }].concat(steps.filter(s => Math.abs(s.v) > 5e5)).concat([{ n:per.lbl, v:R[main].cur, total:1 }]), { lw:66, click: it => { if (it.k){ PLK = it.k; plDraw(c); } } }); }
   // bảng P&L
   const yr = FM.year(M, per.yr), side = (src) => src === 'plan' ? SIDE_PLAN(yr) : SIDE_ACT(yr), yv = (it, src) => it.co ? (all ? FM.T(M, side(src), it.id) : null) : FM.S(M, side(src), it.id, cs);
-  if (!PLK || !rows.find(r => r.id === PLK)) PLK = rows.filter(r => !r.k && ok(impact(r))).sort((a,b) => impact(a) - impact(b))[0].id;
+  if (!PLK || !rows.find(r => r.id === PLK)) { const cand = rows.filter(r => !r.k && ok(impact(r))).sort((a,b) => impact(a) - impact(b)); PLK = cand.length ? cand[0].id : main; }
   V.tbl('plTb', ['Khoản mục', per.lbl, per.cmp ? (per.cmp.src === 'plan' ? 'Kế hoạch' : esc(per.cmp.lbl.replace('cùng kỳ','Cùng kỳ'))) : '', 'Chênh lệch', '% NSR', 'Cả năm ' + per.yr + ' (DB)', 'KH năm', 'Chênh năm'],
     rows.map(r => { const im = impact(r), fy = yv(r, 'act'), py = yv(r, 'plan'), dy = ok(fy) && ok(py) ? fy - py : null, iy = dy == null ? null : (r.s === -1 ? -dy : dy);
       return '<tr data-k="' + r.id + '" class="' + (r.k ? 'tot' : '') + (r.id === main || r.id === 'ebitda' ? ' hotr' : '') + (PLK === r.id ? ' on' : '') + '"><td>' + esc(r.l) + '</td><td>' + money(r.cur) + '</td><td>' + money(r.cmp) + '</td><td><span class="' + cls(im) + '">' + (ok(r.cur) && ok(r.cmp) ? money(r.cur - r.cmp, true) : '–') + '</span></td><td>' + pct(div(r.cur, R.nsr.cur)) + '</td><td>' + money(fy) + '</td><td>' + money(py) + '</td><td><span class="' + cls(iy) + '">' + (ok(dy) ? money(dy, true) : '–') + '</span></td></tr>'; }));
