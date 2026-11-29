@@ -317,6 +317,7 @@ tbody tr.on{background:var(--hl);box-shadow:inset 3px 0 0 var(--up)}
 .kc.ok:has(.muted){box-shadow:var(--shadow)}
 @media (max-width:640px){.tabs button{padding:6px 10px 6px 6px}}
 .ch{flex-wrap:wrap}.ch .row{flex-wrap:wrap;gap:6px;min-width:0;max-width:100%}.ch .seg{max-width:100%;overflow-x:auto}
+@media (max-width:640px){#thRejH{flex-wrap:wrap;border-radius:14px}}
 </style>
 
 <div class="bgfx" aria-hidden="true"></div>
@@ -394,14 +395,14 @@ tbody tr.on{background:var(--hl);box-shadow:inset 3px 0 0 var(--up)}
   <div class="sec" id="thQ">Thưởng tiến độ quý đang chạy</div>
   <div class="grid2b">
     <div class="card hero"><div class="ch"><div><h2>Tiến độ mua so mục tiêu quý</h2><p id="thQp">Nét đứt: các mốc thưởng 95%, 100%, 110%. Số bên phải: tiền mua còn thiếu để lên mốc kế.</p></div></div><div id="cThQ" class="chart s"></div></div>
-    <div class="card"><div class="ch"><div><h2>Thưởng tiến độ theo quý</h2><p>Quý đã quyết toán lấy số quyết toán, quý đang chạy lấy số trích trước.</p></div></div><div id="cThQq" class="chart s"></div></div>
+    <div class="card"><div class="ch"><div><h2 id="thQqT">Thưởng tiến độ theo quý</h2><p>Quý đã quyết toán lấy số quyết toán, quý đang chạy lấy số trích trước.</p></div></div><div id="cThQq" class="chart s"></div></div>
   </div>
   <div class="sec" id="thRej">Claim khuyến mãi hãng tài trợ</div>
   <div class="grid2b">
     <div class="card"><div class="ch"><div><h2>Tỷ lệ claim được duyệt, 12 tháng gần nhất</h2><p>Dưới 95% là thiếu chứng từ bị trừ nhiều.</p></div></div><div id="cThCl" class="chart s"></div></div>
     <div class="card"><div class="ch"><div><h2>Phải thu hãng theo loại</h2><p>Tiền hãng còn nợ nhà phân phối cuối mỗi tháng.</p></div></div><div id="cThAr" class="chart s"></div></div>
   </div>
-  <div class="card full"><div class="ch"><div><h2 id="thRejT"></h2><p>Các claim bị hãng trừ nhiều nhất trong kỳ.</p></div></div><div class="tw"><table class="tbl" id="thRejTb"><thead></thead><tbody></tbody></table></div></div>
+  <div class="card full"><div class="ch"><div><h2 id="thRejT"></h2><p>Các claim bị hãng trừ nhiều nhất trong kỳ.</p></div><div class="row"><div class="seg" id="thRejH" role="group" aria-label="Hãng"></div></div></div><div class="tw"><table class="tbl" id="thRejTb"><thead></thead><tbody></tbody></table></div></div>
 </section>
 
 <section class="tab" id="t-ban-hang" role="tabpanel" hidden>
@@ -1804,6 +1805,8 @@ function plCell(c){
 }
 
 // ===== 03 THƯỞNG & CLAIM HÃNG =====
+let THSEL = null; // hãng đang chọn ở chart tiến độ quý (bấm lại để bỏ chọn)
+let THREJ = 'all'; // lọc hãng ở bảng claim bị từ chối
 function tThuong(){
   const c = ctx(), { per } = c; T = V.T; const e = c.e, r = c.r;
   const qs = HANG.map(h => F.thuong.quy.find(z => z.hang === h.ma && z.t <= e && e < z.t + 3)).filter(Boolean);
@@ -1816,24 +1819,35 @@ function tThuong(){
     ring:{ f: Math.min(1, (qs[0] || {}).tien_do / 1.1 || 0), n:pct((qs[0] || {}).tien_do), t:['tiến độ ' + (qs[0] ? hN(qs[0].hang) : ''), 'chấm: mốc 100%'], mark: 1/1.1 } });
   // tiến độ quý: mua thực tế / dự kiến so mốc; quý đã kết thúc thì không còn "còn thiếu" (việc E)
   document.getElementById('thQ').textContent = qx && qx.ket_thuc ? 'Thưởng tiến độ ' + qs[0].quy + ' (đã kết thúc)' : 'Thưởng tiến độ quý đang chạy';
-  document.getElementById('thQp').textContent = 'Nét đứt: các mốc thưởng 95%, 100%, 110%. ' + (qx && qx.ket_thuc ? 'Quý đã kết thúc: tiến độ cuối quý, không còn mua thêm để lên mốc.' : 'Số bên phải: tiền mua còn thiếu để lên mốc kế.');
+  document.getElementById('thQp').textContent = 'Nét đứt: các mốc thưởng 95%, 100%, 110%. ' + (qx && qx.ket_thuc ? 'Quý đã kết thúc: tiến độ cuối quý, không còn mua thêm để lên mốc.' : 'Số bên phải: tiền mua còn thiếu để lên mốc kế.') + ' Bấm một hãng để xem riêng thưởng theo quý của hãng đó.';
   const cq = V.chart('cThQ'); const H3 = qs.map(q => ({ q, moc:F.thuong.moc[q.hang] || [] }));
-  cq.setOption({ ...V.anim(), textStyle:V.txt(), grid:V.grid({ right:120, top:30 }), legend:V.legend(), tooltip:V.tip({ trigger:'axis', axisPointer:{ type:'shadow', shadowStyle:{ color:T.hl } }, formatter: ps => { const q = H3[ps[0].dataIndex].q; return '<b>' + hL(q.hang) + ' · ' + q.quy + '</b><br>Mua ' + money(sum(q.mua)) + ' / mục tiêu ' + money(q.muc_tieu) + '<br>Tiến độ ' + pct(q.tien_do) + ', thưởng ' + pct(q.muc) + (PPR.quy(q, e).con_thieu > 0 ? '<br>Mốc ' + q.moc_ke.moc + ' (' + pct(q.moc_ke.tu, false) + '): còn thiếu ' + money(q.moc_ke.con_thieu) : PPR.quy(q, e).ket_thuc ? '<br>Quý đã kết thúc' : ''); } }),
-    yAxis: V.xCat(H3.map(x => hN(x.q.hang)), { axisLabel:{ color:T.ink, fontSize:12, fontFamily:T.body } }), xAxis: V.yPct({ max:1.25 }),
-    series:[ { name:'Tiến độ mua so mục tiêu quý', type:'bar', barWidth:'46%', data:H3.map(x => ({ value:x.q.tien_do, itemStyle:{ color: PPR.quy(x.q, e).con_thieu > 0 ? V.accFill() : V.upFill(), borderRadius:V.rad([0,6,6,0]) } })), label:{ show:true, position:'right', fontFamily:T.num, fontSize:10.5, color:T.ink, formatter: q => { const x = H3[q.dataIndex].q; return pct(x.tien_do) + (PPR.quy(x, e).con_thieu > 0 ? ' · thiếu ' + money(x.moc_ke.con_thieu) : ''); } },
-      markLine:{ symbol:'none', silent:true, lineStyle:{ color:T.ink, type:'dashed' }, label:{ formatter: q => nf0.format(q.value*100) + '%', color:T.muted, fontSize:10, position:'end' }, data:[{ xAxis:.95 }, { xAxis:1 }, { xAxis:1.1 }] } } ] }, true);
-  // thưởng theo quý
+  if (THSEL && !HANG.some(h => h.ma === THSEL)) THSEL = null;
+  const hCol = ma => T.cat[Math.max(0, HANG.findIndex(h => h.ma === ma))], hOp = ma => !THSEL || THSEL === ma ? 1 : .28;
   const Q = F.thuong.quy.filter(q => q.t <= TT + 3), qL = [...new Set(Q.map(q => q.quy))];
+  const drawTh = () => {
+  cq.setOption({ ...V.anim(), textStyle:V.txt(), grid:V.grid({ right:120, top:30 }), legend:{ show:false }, tooltip:V.tip({ trigger:'axis', axisPointer:{ type:'shadow', shadowStyle:{ color:T.hl } }, formatter: ps => { const q = H3[ps[0].dataIndex].q; return '<b>' + hL(q.hang) + ' · ' + q.quy + '</b><br>Mua ' + money(sum(q.mua)) + ' / mục tiêu ' + money(q.muc_tieu) + '<br>Tiến độ ' + pct(q.tien_do) + ', thưởng ' + pct(q.muc) + (PPR.quy(q, e).con_thieu > 0 ? '<br>Mốc ' + q.moc_ke.moc + ' (' + pct(q.moc_ke.tu, false) + '): còn thiếu ' + money(q.moc_ke.con_thieu) : PPR.quy(q, e).ket_thuc ? '<br>Quý đã kết thúc' : ''); } }),
+    yAxis: V.xCat(H3.map(x => hN(x.q.hang)), { triggerEvent:true, axisLabel:{ color:T.ink, fontSize:12, fontFamily:T.body } }), xAxis: V.yPct({ max:1.25 }),
+    series:[ { name:'Tiến độ mua so mục tiêu quý', type:'bar', barWidth:'46%', data:H3.map(x => ({ value:x.q.tien_do, itemStyle:{ color: hCol(x.q.hang), opacity: hOp(x.q.hang), borderRadius:V.rad([0,6,6,0]) } })), label:{ show:true, position:'right', fontFamily:T.num, fontSize:10.5, color:T.ink, formatter: q => { const x = H3[q.dataIndex].q; return pct(x.tien_do) + (PPR.quy(x, e).con_thieu > 0 ? ' · thiếu ' + money(x.moc_ke.con_thieu) : ''); } },
+      markLine:{ symbol:'none', silent:true, lineStyle:{ color:T.ink, type:'dashed' }, label:{ formatter: q => nf0.format(q.value*100) + '%', color:T.muted, fontSize:10, position:'end' }, data:[{ xAxis:.95, label:{ align:'right', padding:[0,3,0,0] } }, { xAxis:1 }, { xAxis:1.1, label:{ align:'left', padding:[0,0,0,3] } }] } } ] }, true);
+  // thưởng theo quý: chọn một hãng thì chỉ còn hãng đó
+  const HS = HANG.filter(h => !THSEL || h.ma === THSEL);
+  document.getElementById('thQqT').textContent = 'Thưởng tiến độ theo quý' + (THSEL ? ' · ' + hN(THSEL) : '');
   V.chart('cThQq').setOption({ ...V.anim(), textStyle:V.txt(), grid:V.grid({ top:34 }), legend:V.legend(), tooltip:V.tip({ trigger:'axis', valueFormatter: v => money(v) }),
     xAxis: V.xCat(qL, { axisLabel:{ color:T.ink, fontSize:11, fontFamily:T.num } }), yAxis: V.yMoney(),
-    series: HANG.map((h, i) => ({ name:hN(h.ma), type:'bar', stack:'q', barWidth:'50%', color:T.cat[i], data: qL.map(l => { const q = Q.find(z => z.hang === h.ma && z.quy === l); return q ? q.quyet_toan || q.trich : 0; }), itemStyle:{ borderRadius: i === HANG.length - 1 ? V.rad([5,5,0,0]) : 0 } })) }, true);
+    series: HS.map((h, i) => ({ name:hN(h.ma), type:'bar', stack:'q', barWidth:'50%', color:hCol(h.ma), data: qL.map(l => { const q = Q.find(z => z.hang === h.ma && z.quy === l); return q ? q.quyet_toan || q.trich : 0; }), itemStyle:{ borderRadius: i === HS.length - 1 ? V.rad([5,5,0,0]) : 0 } })) }, true);
+  };
+  drawTh();
+  cq.off('click'); cq.on('click', p => { const x = p.componentType === 'yAxis' ? H3.find(z => hN(z.q.hang) === p.value) : H3[p.dataIndex]; if (!x) return; THSEL = THSEL === x.q.hang ? null : x.q.hang; drawTh(); });
   // tỷ lệ claim được duyệt 12 tháng
   V.chart('cThCl').setOption({ ...V.anim(), textStyle:V.txt(), grid:V.grid({ top:34 }), legend:V.legend(), tooltip:V.tip({ trigger:'axis', valueFormatter: v => pct(v) }),
     xAxis: V.xCat(rng(0,TT).map(lbl)), yAxis: V.yPct({ min:.85, max:1 }),
     series: HANG.map((h, i) => ({ name:hN(h.ma), type:'line', smooth:true, symbol:'circle', symbolSize:4, color:T.cat[i], data:rng(0,TT).map(t => (F.claim.ty_le_12[h.ma] || [])[t]), lineStyle:{ width:2.2 } })) }, true);
   // claim bị từ chối
-  V.tbl('thRejTb', ['Claim','Hãng','Đề nghị','Từ chối','Ngày duyệt','Lý do'], rej.sort((a,b) => b.tu_choi - a.tu_choi).slice(0, 12).map(x => '<tr><td>' + esc(x.code) + '</td><td>' + hN(x.hang) + '</td><td>' + money(x.de_nghi) + '</td><td><span class="neg">' + money(-x.tu_choi) + '</span></td><td>' + esc(x.ngay_duyet) + '</td><td class="note">' + esc(x.ly_do || '') + '</td></tr>'));
-  document.getElementById('thRejT').textContent = rej.length + ' claim bị trừ ' + money(sum(rej.map(x => x.tu_choi))) + ' · ' + per.lbl;
+  if (THREJ !== 'all' && !HANG.some(h => h.ma === THREJ)) THREJ = 'all';
+  const rejH = rej.filter(x => THREJ === 'all' || x.hang === THREJ);
+  document.getElementById('thRejH').innerHTML = [['all','Tất cả hãng']].concat(HANG.map(h => [h.ma, hN(h.ma)])).map(([v, n]) => '<button type="button" data-v="' + v + '" aria-pressed="' + (THREJ === v) + '">' + esc(n) + '</button>').join('');
+  V.tbl('thRejTb', ['Claim','Hãng','Đề nghị','Từ chối','Ngày duyệt','Lý do'], rejH.sort((a,b) => b.tu_choi - a.tu_choi).slice(0, 12).map(x => '<tr><td>' + esc(x.code) + '</td><td>' + hN(x.hang) + '</td><td>' + money(x.de_nghi) + '</td><td><span class="neg">' + money(-x.tu_choi) + '</span></td><td>' + esc(x.ngay_duyet) + '</td><td class="note">' + esc(x.ly_do || '') + '</td></tr>'));
+  document.getElementById('thRejT').textContent = rejH.length + ' claim bị trừ ' + money(sum(rejH.map(x => x.tu_choi))) + ' · ' + (THREJ === 'all' ? '' : hN(THREJ) + ' · ') + per.lbl;
   // phải thu hãng theo loại
   const PT = F.cong_no.phai_thu_hang_loai || {};
   V.chart('cThAr').setOption({ ...V.anim(), textStyle:V.txt(), grid:V.grid({ top:34 }), legend:V.legend(), tooltip:V.tip({ trigger:'axis', valueFormatter: v => money(v) }),
@@ -2041,6 +2055,7 @@ document.getElementById('plM').addEventListener('click', e => { const b = e.targ
 document.getElementById('plAx').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; PAX = b.dataset.v; PSEL = null; tPl(); });
 document.getElementById('pe').addEventListener('change', e => { G.e = +e.target.value; if (G.pm !== 'custom' || G.tu > G.e) G.tu = G.pm === 'custom' ? Math.max(0, G.e - 5) : G.e - (PP.mOf(M, G.e) - 1); V.S.render(); });
 document.getElementById('pb0').addEventListener('change', e => { G.tu = +e.target.value; V.S.render(); });
+document.getElementById('thRejH').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; THREJ = b.dataset.v; V.S.render(); });
 document.getElementById('fH').addEventListener('change', e => { G.hang = e.target.value; V.S.render(); });
 document.getElementById('fK').addEventListener('change', e => { G.kenh = e.target.value; V.S.render(); });
 document.getElementById('fV').addEventListener('change', e => { G.vung = e.target.value; V.S.render(); });
