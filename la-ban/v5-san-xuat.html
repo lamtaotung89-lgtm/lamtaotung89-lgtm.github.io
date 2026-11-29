@@ -2168,7 +2168,9 @@ const m = LBDieuHanh.make(D, { site: BOOT.site, query: BOOT.query });
 const ASOF = m.ASOF, NT = m.NT, ML = D.months;
 const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch(e){ return false; } })();
 const TABS = [ ['dieu-hanh','Điều hành'], ['kpi','KPI 1 trang'], ['ebitda','EBITDA & P&L'], ['doanh-thu','Doanh thu & LN gộp'], ['bien-dinh-phi','Biến phí & định phí'], ['tien','Tiền & công nợ'], ['du-bao','Dự báo & hành động'] ];
-const G = window.LB_G = { data:D, model:m, asof:ASOF, tab:'dieu-hanh', pm:'ytd', e:ASOF, b0:ASOF - m.E.moy(ASOF), cmp:'plan', variant:'D', anim:{} };
+// ô chọn tháng chỉ cho chọn từ tháng 1 đến tháng thực tế cuối của năm hiện hành (Tao yêu cầu 29/11/2026: T1/26–T9/26)
+const K0 = ASOF - m.E.moy(ASOF);
+const G = window.LB_G = { data:D, model:m, asof:ASOF, k0:K0, tab:'dieu-hanh', pm:'ytd', e:ASOF, b0:ASOF - m.E.moy(ASOF), cmp:'plan', variant:'D', anim:{} };
 
 // ===== định dạng =====
 const nf1 = new Intl.NumberFormat('vi-VN',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -2347,7 +2349,7 @@ function monthBars(id, k, label, opt){
     xAxis: xCat(ts.map(t => ML[t])), yAxis: yMoney(),
     series:[ { name:label + (opt.unit || ''), type:'bar', barWidth:'58%', cursor:'pointer', color:T.acc, data: ts.map(t => ({ value:val(t), itemStyle:{ color: val(t) < 0 ? T.red : inP(t) ? (T.D || T.C ? grad(T.D ? '#ffa266' : '#7cb4ff', T.acc) : T.acc) : T.soft, opacity: isFc(t) ? .4 : 1, borderRadius: rad([6,6,0,0]) } })) },
       { name:'Kế hoạch', type:'line', step:'middle', symbol:'none', data: ts.map(pv), lineStyle:{ color:T.total, width:1.6, type:'dashed' }, itemStyle:{ color:T.total } } ] }, true);
-  c.off('click'); c.on('click', p => { if (p.dataIndex == null || p.dataIndex > ASOF) return; G.pm = 'month'; G.e = p.dataIndex; render(); });
+  c.off('click'); c.on('click', p => { if (p.dataIndex == null || p.dataIndex > ASOF || p.dataIndex < K0) return; G.pm = 'month'; G.e = p.dataIndex; render(); });
 }
 
 // ===== TAB 01 · KPI 1 TRANG =====
@@ -2554,7 +2556,7 @@ function cashMonthly(P){
   const c = chart('cCashM'), narrow = document.getElementById('cCashM').clientWidth < 520; c.setOption({ ...anim(), textStyle:txt(), grid:{ left:8, right:8, top: narrow ? 56 : 34, bottom:8, containLabel:true }, legend:{ top:0, left:0, itemWidth:12, itemHeight:8, textStyle:{ color:T.ink } },
     tooltip: tip({ trigger:'axis', formatter: ps => { const t = ps[0].dataIndex; return '<b>' + ML[t] + (isFc(t) ? ' · dự báo' : '') + '</b><br>' + ps.map(p => p.marker + p.seriesName + ': ' + (p.value == null ? '–' : money(p.value))).join('<br>') + (v(m.CASH, t) != null && v(m.DEBT, t) != null ? '<br>Tiền thuần (tiền − dư nợ): ' + money(m.CASH[t] - m.DEBT[t]) : ''); } }),
     xAxis: xCat(ts.map(t => ML[t])), yAxis: yMoney(), series }, true);
-  c.off('click'); c.on('click', p => { if (p.dataIndex == null || p.dataIndex > ASOF) return; G.pm = 'month'; G.e = p.dataIndex; render(); });
+  c.off('click'); c.on('click', p => { if (p.dataIndex == null || p.dataIndex > ASOF || p.dataIndex < K0) return; G.pm = 'month'; G.e = p.dataIndex; render(); });
 }
 function arDrill(){
   const AG = m.FIN.phai_thu.tuoi_no, k = ARK; if (!k) return; const ts = rng(0, ASOF), nm = m.sn(k), late = (m.FIN.phai_thu.tre_hen || {})[k] || [];
@@ -2603,10 +2605,10 @@ function controls(){
   document.querySelectorAll('#pm button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === G.pm)));
   document.querySelectorAll('#cmp button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === G.cmp)));
   document.querySelectorAll('#variant button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === G.variant)));
-  const months = rng(0, ASOF).map(t => [t, ML[t]]);
+  const months = rng(K0, ASOF).map(t => [t, ML[t]]);
   opts(document.getElementById('pe'), months, G.e);
   document.getElementById('peL').firstChild.textContent = G.pm === 'month' ? 'Tháng ' : 'Đến tháng ';
-  const b0 = document.getElementById('pb0'); document.getElementById('pb0L').hidden = G.pm !== 'custom'; opts(b0, rng(0, G.e).map(t => [t, ML[t]]), Math.min(G.b0, G.e));
+  const b0 = document.getElementById('pb0'); document.getElementById('pb0L').hidden = G.pm !== 'custom'; opts(b0, rng(K0, G.e).map(t => [t, ML[t]]), Math.max(K0, Math.min(G.b0, G.e)));
   document.getElementById('cmpWrap').hidden = G.tab === 'doanh-thu' || G.tab === 'du-bao' || G.tab === 'kpi';
   document.getElementById('revOnly').hidden = G.tab !== 'doanh-thu';
   document.getElementById('revNote').hidden = G.tab !== 'doanh-thu';
@@ -2629,10 +2631,10 @@ document.getElementById('tabs').innerHTML = TABS.map(([k,n],i) => '<button type=
 document.getElementById('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.t); });
 document.getElementById('tabs').addEventListener('keydown', e => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; const i = TABS.findIndex(t => t[0] === G.tab), j = (i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length; go(TABS[j][0]); document.querySelector('#tabs [data-t="' + TABS[j][0] + '"]').focus(); });
 const seg = (id, key, after) => document.getElementById(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; G[key] = b.dataset.v; after && after(); render(); });
-seg('pm', 'pm', () => { if (G.pm === 'custom') G.b0 = Math.max(0, G.e - 5); else G.b0 = G.e - m.E.moy(G.e); });
+seg('pm', 'pm', () => { if (G.pm === 'custom') G.b0 = Math.max(K0, G.e - 5); else G.b0 = G.e - m.E.moy(G.e); });
 seg('cmp', 'cmp');
 seg('variant', 'variant', () => { G.anim = {}; document.documentElement.setAttribute('data-variant', G.variant); try { localStorage.setItem('lb-v5-variant', G.variant); } catch(e){} });
-document.getElementById('pe').addEventListener('change', e => { G.e = +e.target.value; if (G.pm !== 'custom' || G.b0 > G.e) G.b0 = G.pm === 'custom' ? Math.max(0, G.e - 5) : G.e - m.E.moy(G.e); render(); });
+document.getElementById('pe').addEventListener('change', e => { G.e = +e.target.value; if (G.pm !== 'custom' || G.b0 > G.e) G.b0 = G.pm === 'custom' ? Math.max(K0, G.e - 5) : G.e - m.E.moy(G.e); render(); });
 document.getElementById('pb0').addEventListener('change', e => { G.b0 = +e.target.value; render(); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b && b.dataset.go && !e.target.closest('#tabs')) go(b.dataset.go); });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.kpi[data-go]')){ e.preventDefault(); go(e.target.dataset.go); } });
@@ -2888,7 +2890,7 @@ function drawHeat(){
     visualMap:{ min:-max, max, calculable:false, orient:'horizontal', left:'center', bottom:0, itemWidth:12, itemHeight:160, text:['Giá bán chưa theo kịp','Giá bán đi trước'], textStyle:{ color:T.muted, fontSize:11 }, inRange:{ color:[T.up, T.D ? '#fbf0e6' : T.panel, T.red] } },
     series:[{ type:'heatmap', data, cursor:'pointer', itemStyle:{ borderColor:T.card, borderWidth:2, borderRadius:3 }, emphasis:{ itemStyle:{ borderColor:T.ink, borderWidth:1 } },
       markArea: B[0] <= ASOF ? { silent:true, itemStyle:{ color:'transparent', borderColor:T.ink, borderWidth:1.5, borderType:'dashed' }, data:[[{ xAxis:ML[Math.max(0,B[0])] },{ xAxis:ML[Math.min(ASOF,B[1])] }]] } : undefined }] }, true);
-  const c = chart('cHeat'); c.off('click'); c.on('click', p => { if (!p.data) return; G.pm = 'month'; G.e = cols[p.data[0]]; S.pick = null; G.render(); window.scrollTo({ top:0, behavior: RM ? 'auto' : 'smooth' }); });
+  const c = chart('cHeat'); c.off('click'); c.on('click', p => { if (!p.data || cols[p.data[0]] < (G.k0 || 0)) return; G.pm = 'month'; G.e = cols[p.data[0]]; S.pick = null; G.render(); window.scrollTo({ top:0, behavior: RM ? 'auto' : 'smooth' }); });
 }
 
 function drawTrend(){

@@ -1638,7 +1638,9 @@ const N = M.N, TT = M.TT, lbl = t => FM.short(M, t), isFc = t => t > TT;
 const KENH = M.kenh, KB = M.kenhBan, VUNG = M.vung, NHOM = M.nhom, F = M.F, X = M.X || {};
 const kName = c => (KENH.find(k => k.ma === c) || {}).slide || (c === 'KHO' ? 'Kho DC' : c), kLong = c => (KENH.find(k => k.ma === c) || {}).ten || c, vName = c => (VUNG.find(v => v.ma === c) || {}).ten || c;
 const levNm = s => String(s || '').replace(/^Đưa (.+?) về (bình quân|định mức|tỷ lệ|mức)/, 'Giảm $1 về $2').replace(/^Mua thêm để (.+?) đạt (mốc \d+)/, 'Tăng mua để $1 đạt $2 thưởng tiến độ').replace(/^Thu gọn bộ máy/, 'Tinh gọn bộ máy').replace(/^Chỉnh giá, voucher/, 'Điều chỉnh giá, voucher').replace(/^Làm bù bảo dưỡng lớn đã hoãn, giữ đúng lịch/, 'Thực hiện bảo dưỡng lớn đã hoãn, tuân thủ lịch').replace(/^Bổ sung chứng từ, đòi lại claim/, 'Bổ sung chứng từ, thu hồi claim').replace(/^Gộp đơn nhỏ/, 'Gộp đơn hàng nhỏ').replace(/^Bán thêm nhóm hàng còn công suất/, 'Tăng bán nhóm hàng còn dư công suất').replace(/^Gom lô, giảm số lần đổi sản phẩm về mức năm trước/, 'Gom lô sản xuất, giảm số lần đổi sản phẩm về mức năm trước');
-const G = { pm:'ytd', e:TT, tu:TT - (FM.mOf(M, TT) - 1), cmp:'ke_hoach', kenh:'all', vung:'all' };
+// ô chọn tháng chỉ cho chọn từ tháng 1 đến tháng thực tế cuối của năm hiện hành (Tao yêu cầu 29/11/2026: T1/26–T9/26)
+const K0 = TT - (FM.mOf(M, TT) - 1);
+const G = { pm:'ytd', e:TT, tu:K0, cmp:'ke_hoach', kenh:'all', vung:'all' };
 let T = V.T;
 
 // ---------- kỳ & bộ lọc ----------
@@ -2178,9 +2180,9 @@ const COMPANY = new Set(['gia-von','du-bao','tien']);
 function controls(tab){
   document.querySelectorAll('#pm button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === G.pm)));
   document.querySelectorAll('#cmp button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === G.cmp)));
-  V.opts(document.getElementById('pe'), rng(0, TT).map(t => [t, lbl(t)]), G.e);
+  V.opts(document.getElementById('pe'), rng(K0, TT).map(t => [t, lbl(t)]), G.e);
   document.getElementById('peL').firstChild.textContent = G.pm === 'month' ? 'Tháng ' : 'Đến tháng ';
-  document.getElementById('pb0L').hidden = G.pm !== 'custom'; V.opts(document.getElementById('pb0'), rng(0, G.e).map(t => [t, lbl(t)]), Math.min(G.tu, G.e));
+  document.getElementById('pb0L').hidden = G.pm !== 'custom'; V.opts(document.getElementById('pb0'), rng(K0, G.e).map(t => [t, lbl(t)]), Math.max(K0, Math.min(G.tu, G.e)));
   V.opts(document.getElementById('fK'), [['all','Tất cả kênh']].concat(KENH.map(k => [k.ma, k.slide || k.ten])), G.kenh);
   V.opts(document.getElementById('fV'), [['all','Tất cả vùng']].concat(VUNG.map(v => [v.ma, v.ten])), G.vung);
   document.getElementById('fKL').hidden = tab === 'du-bao' || tab === 'gia-von';
@@ -2192,11 +2194,11 @@ function controls(tab){
 }
 const fr = V.frame({ tabs:TABS, render:{ 'dieu-hanh':tDieuHanh, 'ebitda':tEbitda, 'ban-hang':tBanHang, 'kenh-vung':tKenhVung, 'gia-von':tGiaVon, 'du-bao':tDuBao, 'tien':tTien, 'gia-ban':tGiaBan }, onControls:controls });
 const seg = (id, key, after) => document.getElementById(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; G[key] = b.dataset.v; after && after(); V.S.render(); });
-seg('pm', 'pm', () => { G.tu = G.pm === 'custom' ? Math.max(0, G.e - 5) : G.e - (FM.mOf(M, G.e) - 1); });
+seg('pm', 'pm', () => { G.tu = G.pm === 'custom' ? Math.max(K0, G.e - 5) : G.e - (FM.mOf(M, G.e) - 1); });
 seg('cmp', 'cmp');
 document.getElementById('kvM').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; KVM = b.dataset.v; tKenhVung(); });
 document.getElementById('gbSm').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; SKS = b.dataset.v; tGiaBan(); });
-document.getElementById('pe').addEventListener('change', e => { G.e = +e.target.value; if (G.pm !== 'custom' || G.tu > G.e) G.tu = G.pm === 'custom' ? Math.max(0, G.e - 5) : G.e - (FM.mOf(M, G.e) - 1); V.S.render(); });
+document.getElementById('pe').addEventListener('change', e => { G.e = +e.target.value; if (G.pm !== 'custom' || G.tu > G.e) G.tu = G.pm === 'custom' ? Math.max(K0, G.e - 5) : G.e - (FM.mOf(M, G.e) - 1); V.S.render(); });
 document.getElementById('pb0').addEventListener('change', e => { G.tu = +e.target.value; V.S.render(); });
 document.getElementById('fK').addEventListener('change', e => { G.kenh = e.target.value; V.S.render(); });
 document.getElementById('fV').addEventListener('change', e => { G.vung = e.target.value; V.S.render(); });
